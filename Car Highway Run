@@ -1,0 +1,169 @@
+import pygame
+import sys
+import random
+
+pygame.init()
+
+# Mobile screen size (vertical)
+WIDTH = 360
+HEIGHT = 640
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("Subway Surfers - Mobile Infinite Runner")
+
+clock = pygame.time.Clock()
+FPS = 60
+
+# Colors
+WHITE = (255,255,255)
+BLACK = (0,0,0)
+BLUE = (50,150,255)
+RED = (255,50,50)
+GRAY = (180,180,180)
+GREEN = (50,200,100)
+
+# Lanes
+lanes = [WIDTH//4, WIDTH//2, 3*WIDTH//4]
+current_lane = 1
+
+# Player
+player_size = 50
+player_x = lanes[current_lane] - player_size//2
+player_y = HEIGHT - 150
+player_vel_y = 0
+gravity = 0.8
+jump_power = -16
+on_ground = True
+
+# Obstacles
+obstacles = []
+spawn_timer = 0
+
+# Speed
+speed = 6
+score = 0
+
+# Touch control
+touch_start = None
+
+font = pygame.font.SysFont(None, 36)
+
+def spawn_obstacle():
+    lane = random.choice(lanes)
+    rect = pygame.Rect(lane-25, -60, 50, 60)
+    obstacles.append(rect)
+
+def move_left():
+    global current_lane, player_x
+    if current_lane > 0:
+        current_lane -= 1
+        player_x = lanes[current_lane] - player_size//2
+
+def move_right():
+    global current_lane, player_x
+    if current_lane < 2:
+        current_lane += 1
+        player_x = lanes[current_lane] - player_size//2
+
+def jump():
+    global player_vel_y, on_ground
+    if on_ground:
+        player_vel_y = jump_power
+        on_ground = False
+
+running = True
+
+while running:
+
+    clock.tick(FPS)
+
+    # Events
+    for event in pygame.event.get():
+
+        if event.type == pygame.QUIT:
+            running = False
+
+        # Keyboard controls (PC testing)
+        if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_LEFT:
+                move_left()
+            if event.key == pygame.K_RIGHT:
+                move_right()
+            if event.key == pygame.K_UP:
+                jump()
+
+        # Touch start
+        if event.type == pygame.FINGERDOWN:
+            touch_start = event.y
+
+        # Touch end (swipe detection)
+        if event.type == pygame.FINGERUP:
+            touch_end = event.y
+            dx = event.x
+            dy = touch_start - touch_end
+
+            if dy > 0.1:
+                jump()
+
+            elif event.x < 0.33:
+                move_left()
+
+            elif event.x > 0.66:
+                move_right()
+
+    # Gravity
+    player_vel_y += gravity
+    player_y += player_vel_y
+
+    if player_y >= HEIGHT - 150:
+        player_y = HEIGHT - 150
+        player_vel_y = 0
+        on_ground = True
+
+    # Spawn obstacles
+    spawn_timer += 1
+    if spawn_timer > 60:
+        spawn_timer = 0
+        spawn_obstacle()
+
+    # Move obstacles
+    for obstacle in obstacles:
+        obstacle.y += speed
+
+    # Remove old obstacles
+    obstacles = [obs for obs in obstacles if obs.y < HEIGHT]
+
+    # Collision
+    player_rect = pygame.Rect(player_x, player_y, player_size, player_size)
+
+    for obs in obstacles:
+        if player_rect.colliderect(obs):
+            print("Game Over")
+            pygame.quit()
+            sys.exit()
+
+    # Increase score and speed
+    score += 1
+    speed = 6 + score // 500
+
+    # Draw
+    screen.fill(WHITE)
+
+    # Draw lanes
+    for lane in lanes:
+        pygame.draw.line(screen, GRAY, (lane,0), (lane,HEIGHT), 2)
+
+    # Player
+    pygame.draw.rect(screen, BLUE, player_rect)
+
+    # Obstacles
+    for obs in obstacles:
+        pygame.draw.rect(screen, RED, obs)
+
+    # Score
+    score_text = font.render(f"Score: {score}", True, BLACK)
+    screen.blit(score_text, (10,10))
+
+    pygame.display.update()
+
+pygame.quit()
+sys.exit()
